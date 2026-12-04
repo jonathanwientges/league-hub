@@ -41,15 +41,20 @@ function h2hWinPercentageWithinGroup(
 }
 
 /**
- * Recursively narrows a tied group using the tiebreaker order, one
- * tiebreaker at a time: teams that remain tied after "h2h" only get
- * compared to each other by "pointsFor", never re-mixed with teams the
- * first tiebreaker already separated.
+ * Recursively narrows a tied group using the tiebreaker order. Teams a
+ * tiebreaker has separated are never re-mixed. Whenever a tiebreaker splits
+ * the group, every smaller group still tied RESTARTS at the first
+ * tiebreaker (`allTiebreakers`): e.g. a three-way tie that h2h narrows to
+ * two teams is then decided by just those two teams' own games against each
+ * other before falling through to points for. Only when a tiebreaker fails
+ * to separate anyone does the same group move on to the next one. This
+ * always terminates — a restart only ever happens on a strictly smaller group.
  */
 function resolveTieGroup(
   group: Team[],
   h2hMap: H2hMap,
-  tiebreakers: readonly string[]
+  tiebreakers: readonly string[],
+  allTiebreakers: readonly string[] = tiebreakers
 ): Team[] {
   if (group.length <= 1 || tiebreakers.length === 0) return group;
 
@@ -62,7 +67,7 @@ function resolveTieGroup(
       key: h2hWinPercentageWithinGroup(team, group, h2hMap),
     }));
     if (scores.every((s) => s.key === null)) {
-      return resolveTieGroup(group, h2hMap, rest);
+      return resolveTieGroup(group, h2hMap, rest, allTiebreakers);
     }
     keyed = scores.map((s) => ({ team: s.team, key: s.key ?? -1 }));
   } else {
@@ -74,18 +79,27 @@ function resolveTieGroup(
     (a, b) => b - a
   );
 
+  // This tiebreaker didn't separate anyone: move on to the next one.
+  if (distinctKeysDescending.length === 1) {
+    return resolveTieGroup(group, h2hMap, rest, allTiebreakers);
+  }
+
+  // It did: each smaller still-tied group starts over from the top.
   return distinctKeysDescending.flatMap((keyValue) =>
     resolveTieGroup(
       keyed.filter((k) => k.key === keyValue).map((k) => k.team),
       h2hMap,
-      rest
+      allTiebreakers,
+      allTiebreakers
     )
   );
 }
 
 /**
  * Ranks teams by win%, breaking ties via LEAGUE_CONFIG.tiebreakers.seeding
- * (default: head-to-head among the tied teams, then total points for).
+ * (default: head-to-head among the tied teams, then total points for) —
+ * the within-division order. Callers ranking teams from different divisions
+ * pass LEAGUE_CONFIG.tiebreakers.crossDivision instead.
  * Configurable so a league can reorder or drop tiebreakers without touching
  * this function.
  */
@@ -108,7 +122,7 @@ export function rankByRecord(
     }
   }
 
-  return groups.flatMap((group) => resolveTieGroup(group, h2hMap, tiebreakers));
+  return groups.flatMap((group) => resolveTieGroup(group, h2hMap, tiebreakers, tiebreakers));
 }
 
 export interface DivisionStanding {

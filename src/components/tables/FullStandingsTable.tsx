@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { H2hMap, Team } from "../../domain/types";
 import { rankByRecord } from "../../domain/standings";
+import { LEAGUE_CONFIG } from "../../config/league";
 import { Avatar } from "../common/Avatar";
 import styles from "./FullStandingsTable.module.css";
 
@@ -23,7 +24,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
 ];
 
 /** Sort values for every column except "record", which instead uses
- * rankByRecord directly so it applies the league's h2h/points-for
+ * rankByRecord directly so it applies the league's cross-division
  * tiebreakers rather than a plain win% comparison (see FullStandingsTable). */
 function sortValue(team: Team, key: Exclude<SortKey, "record">): number | string {
   switch (key) {
@@ -46,13 +47,13 @@ export function FullStandingsTable({ teams, h2hMap }: FullStandingsTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("record");
   const [descending, setDescending] = useState(true);
 
-  // "record" needs the league's actual tiebreak rules (h2h, then points for)
-  // rather than a plain win% comparison, otherwise teams tied on win% just
-  // fall back to array order instead of the same ranking used everywhere
-  // else (division standings, playoff seeding).
+  // "record" needs the league's actual tiebreak rules rather than a plain
+  // win% comparison, otherwise teams tied on win% just fall back to array
+  // order. This table mixes all divisions, so it uses the cross-division
+  // order (points for, then h2h) — the same one playoff seeding uses.
   let sorted: Team[];
   if (sortKey === "record") {
-    const ranked = rankByRecord(teams, h2hMap);
+    const ranked = rankByRecord(teams, h2hMap, LEAGUE_CONFIG.tiebreakers.crossDivision);
     sorted = descending ? ranked : [...ranked].reverse();
   } else {
     sorted = [...teams].sort((a, b) => {

@@ -33,12 +33,12 @@ function teamNamesInOrder() {
 }
 
 describe("FullStandingsTable", () => {
-  it("breaks a win% tie by head-to-head record, not array order, in the default record sort", () => {
-    // Alpha and Bravo are both 5-5-0 (tied on win%) with Alpha listed first
-    // in `teams`, but Bravo beat Alpha head-to-head — so Bravo should rank
-    // above Alpha, matching the same rule DivisionTable/playoff seeding use.
+  it("breaks a win% tie by head-to-head record, not array order, when points for is equal", () => {
+    // The full table mixes divisions, so it uses the cross-division order
+    // (points for, then h2h). Alpha and Bravo are both 5-5-0 with equal PF and
+    // Alpha listed first in `teams`, but Bravo beat Alpha head-to-head.
     const alpha = team({ rosterId: 1, teamName: "Alpha", wins: 5, losses: 5, pointsFor: 100 });
-    const bravo = team({ rosterId: 2, teamName: "Bravo", wins: 5, losses: 5, pointsFor: 90 });
+    const bravo = team({ rosterId: 2, teamName: "Bravo", wins: 5, losses: 5, pointsFor: 100 });
     const teams = [alpha, bravo];
     const h2hMap: H2hMap = {
       1: { 2: { wins: 0, losses: 1, ties: 0 } },
@@ -54,7 +54,7 @@ describe("FullStandingsTable", () => {
     expect(teamNamesInOrder()).toEqual(["Bravo", "Alpha"]);
   });
 
-  it("falls back to points-for when h2h doesn't resolve the tie", () => {
+  it("ranks a win% tie by points for before head-to-head", () => {
     const alpha = team({ rosterId: 1, teamName: "Alpha", wins: 5, losses: 5, pointsFor: 100 });
     const bravo = team({ rosterId: 2, teamName: "Bravo", wins: 5, losses: 5, pointsFor: 120 });
     const teams = [alpha, bravo];

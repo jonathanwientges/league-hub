@@ -100,6 +100,13 @@ function CustomRulesPlayoffs({ leagueId }: { leagueId: string }) {
           necessarily the two bye teams facing off.
         </p>
         <p>
+          Ties on record: within a division, head-to-head between the tied teams decides first, then
+          points for. Between teams from different divisions (ranking the division winners for the
+          byes, the second-place teams, and the reseeded semifinals), points for decides first, then
+          head-to-head. If a three-way tie is narrowed down to two teams, those two start the
+          tiebreakers over again.
+        </p>
+        <p>
           The two semifinal winners meet in the championship; the two semifinal losers play for 3rd
           place. The two wildcard-round losers play a consolation game for draft-pick positioning.
         </p>

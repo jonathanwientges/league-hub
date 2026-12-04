@@ -19,10 +19,11 @@ export interface PlayoffSeed {
 
 /**
  * Seeds 1-3 are the three division winners ranked by win%, tiebroken by
- * head-to-head among just the three of them, falling back to points for
- * (identical rule to Step 3.4's division standings, so it's reused directly
- * via rankByRecord — including its handling of incomplete/circular h2h).
- * Seeds 4-6 are the three second-place teams, ranked the same way.
+ * points for, then head-to-head among the still-tied teams
+ * (LEAGUE_CONFIG.tiebreakers.crossDivision — the league voted that teams
+ * from different divisions are compared on points for before h2h; only the
+ * within-division standings put h2h first). Seeds 4-6 are the three
+ * second-place teams, ranked the same way.
  */
 export function determineSeeds(teams: Team[], h2hMap: H2hMap): PlayoffSeed[] {
   const divisionStandings = rankDivisions(teams, h2hMap);
@@ -33,8 +34,9 @@ export function determineSeeds(teams: Team[], h2hMap: H2hMap): PlayoffSeed[] {
     .filter((s) => s.rank === 2)
     .map((s) => s.team);
 
-  const rankedDivisionWinners = rankByRecord(divisionWinners, h2hMap);
-  const rankedSecondPlace = rankByRecord(secondPlace, h2hMap);
+  const crossDivision = LEAGUE_CONFIG.tiebreakers.crossDivision;
+  const rankedDivisionWinners = rankByRecord(divisionWinners, h2hMap, crossDivision);
+  const rankedSecondPlace = rankByRecord(secondPlace, h2hMap, crossDivision);
 
   return [
     ...rankedDivisionWinners.map((team, i) => ({ seed: i + 1, rosterId: team.rosterId })),
@@ -271,7 +273,12 @@ export function buildPlayoffBracket(input: BuildBracketInput): PlayoffBracket {
       w2.winnerRosterId!,
     ].map((rosterId) => teamsByRosterId.get(rosterId)!);
 
-    const reseededOrder = rankByRecord(remaining, h2hMap); // best -> worst
+    // best -> worst; the four can come from any division, so cross-division tiebreakers.
+    const reseededOrder = rankByRecord(
+      remaining,
+      h2hMap,
+      LEAGUE_CONFIG.tiebreakers.crossDivision
+    );
     const toRef = (team: Team): TeamRef => ({
       rosterId: team.rosterId,
       seed: seedByRosterId.get(team.rosterId) ?? null,

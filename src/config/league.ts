@@ -38,7 +38,12 @@ export const LEAGUE_CONFIG = {
   playoffTeams: 6,
   // --- Tiebreaker flags (defaults documented in Phase 3) ---
   tiebreakers: {
+    // Within one division (division standings 1-4): head-to-head first.
     seeding: ["h2h", "pointsFor"] as const,       // order of tiebreakers for identical records
+    // Across divisions (league vote): ranking the 3 division winners (byes,
+    // seeds 1-3), the 3 second-place teams (seeds 4-6), the semifinal reseed
+    // and the full-league table use points for before head-to-head.
+    crossDivision: ["pointsFor", "h2h"] as const,
     potentialPoints: ["actualPointsFor"] as const // tiebreaker if Potential Points are equal
   },
   // Which playoff week the consolation game (5th place / wildcard losers game) is read

@@ -41,12 +41,13 @@ describe("determineSeeds", () => {
     expect(bySeed).toEqual({ 1: 1, 2: 3, 3: 5, 4: 4, 5: 2, 6: 6 });
   });
 
-  it("breaks a tie among division winners by head-to-head before falling back to points for", () => {
-    // Two division winners tied at the same win%; team 1 beat team 3 head-to-head.
+  it("breaks a tie among division winners by points for before head-to-head (league vote: cross-division ties use PF first)", () => {
+    // Two division winners tied at the same win%; team 1 beat team 3
+    // head-to-head, but team 3 has more points for — PF decides.
     const tiedTeams: Team[] = [
       team(1, 1, 8, 5, 1000),
       team(2, 1, 5, 8, 900),
-      team(3, 2, 8, 5, 2000), // higher points for, but loses the h2h tiebreak
+      team(3, 2, 8, 5, 2000), // higher points for wins despite losing the h2h game
       team(4, 2, 5, 8, 900),
       team(5, 3, 3, 10, 800),
       team(6, 3, 2, 11, 700),
@@ -56,8 +57,46 @@ describe("determineSeeds", () => {
       3: { 1: { wins: 0, losses: 1, ties: 0 } },
     };
     const seeds = determineSeeds(tiedTeams, h2hMap);
-    expect(seeds.find((s) => s.seed === 1)?.rosterId).toBe(1);
-    expect(seeds.find((s) => s.seed === 2)?.rosterId).toBe(3);
+    expect(seeds.find((s) => s.seed === 1)?.rosterId).toBe(3);
+    expect(seeds.find((s) => s.seed === 2)?.rosterId).toBe(1);
+  });
+
+  it("falls back to head-to-head between division winners only when points for is exactly equal", () => {
+    const tiedTeams: Team[] = [
+      team(1, 1, 8, 5, 1500),
+      team(2, 1, 5, 8, 900),
+      team(3, 2, 8, 5, 1500),
+      team(4, 2, 5, 8, 900),
+      team(5, 3, 3, 10, 800),
+      team(6, 3, 2, 11, 700),
+    ];
+    const h2hMap: H2hMap = {
+      1: { 3: { wins: 0, losses: 1, ties: 0 } },
+      3: { 1: { wins: 1, losses: 0, ties: 0 } },
+    };
+    const seeds = determineSeeds(tiedTeams, h2hMap);
+    expect(seeds.find((s) => s.seed === 1)?.rosterId).toBe(3);
+    expect(seeds.find((s) => s.seed === 2)?.rosterId).toBe(1);
+  });
+
+  it("still ranks WITHIN a division by head-to-head before points for", () => {
+    // Teams 1 and 2 share division 1 at 8-5; team 2 has more PF but lost the
+    // h2h game, so team 1 wins the division and team 2 is the runner-up.
+    const tiedTeams: Team[] = [
+      team(1, 1, 8, 5, 1000),
+      team(2, 1, 8, 5, 2000),
+      team(3, 2, 9, 4, 900),
+      team(4, 2, 5, 8, 900),
+      team(5, 3, 3, 10, 800),
+      team(6, 3, 2, 11, 700),
+    ];
+    const h2hMap: H2hMap = {
+      1: { 2: { wins: 1, losses: 0, ties: 0 } },
+      2: { 1: { wins: 0, losses: 1, ties: 0 } },
+    };
+    const seeds = determineSeeds(tiedTeams, h2hMap);
+    expect(seeds.slice(0, 3).map((s) => s.rosterId)).toContain(1);
+    expect(seeds.slice(3).map((s) => s.rosterId)).toContain(2);
   });
 });
 
