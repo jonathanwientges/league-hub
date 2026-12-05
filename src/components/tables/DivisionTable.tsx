@@ -6,9 +6,11 @@ import styles from "./DivisionTable.module.css";
 interface DivisionTableProps {
   title: string;
   standings: DivisionStanding[];
+  /** False while Potential Points are still loading: PP/Eff% show a dash. */
+  potentialPointsReady?: boolean;
 }
 
-export function DivisionTable({ title, standings }: DivisionTableProps) {
+export function DivisionTable({ title, standings, potentialPointsReady = true }: DivisionTableProps) {
   return (
     <div>
       <h3>{title}</h3>
@@ -47,14 +49,20 @@ export function DivisionTable({ title, standings }: DivisionTableProps) {
                 </td>
                 <td className={clsx(styles.numeric, "tabular-nums")}>{team.pointsFor.toFixed(1)}</td>
                 <td className={clsx(styles.numeric, "tabular-nums")}>{team.pointsAgainst.toFixed(1)}</td>
-                <td className={clsx(styles.numeric, "tabular-nums")}>{team.potentialPointsTotal.toFixed(1)}</td>
+                <td className={clsx(styles.numeric, "tabular-nums")}>
+                  {potentialPointsReady ? team.potentialPointsTotal.toFixed(1) : "–"}
+                </td>
                 <td className={styles.numeric}>
-                  <span className={styles.effWrap}>
-                    <span className="tabular-nums">{effPct}%</span>
-                    <span className={styles.effBar}>
-                      <span className={styles.effBarFill} style={{ width: `${effPct}%` }} />
+                  {!potentialPointsReady ? (
+                    "–"
+                  ) : (
+                    <span className={styles.effWrap}>
+                      <span className="tabular-nums">{effPct}%</span>
+                      <span className={styles.effBar}>
+                        <span className={styles.effBarFill} style={{ width: `${effPct}%` }} />
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </td>
               </tr>
             );

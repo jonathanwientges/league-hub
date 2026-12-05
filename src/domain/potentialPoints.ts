@@ -78,9 +78,17 @@ function getPlayerPositions(
  * data have sparse metadata, and dropping them from every slot because of
  * that would understate potential points.
  */
+const positionsMapCache = new WeakMap<object, Map<string, string[]>>();
+
 export function buildPlayerPositionsMap(
   players: Record<string, SleeperPlayer>
 ): Map<string, string[]> {
+  // Memoized on the players object itself: react-query hands back the same
+  // object until the data actually changes, so every render after the first
+  // reuses this map — and its identity is what the per-week lineup cache
+  // below (weeklyResultCache) keys on.
+  const cachedMap = positionsMapCache.get(players);
+  if (cachedMap) return cachedMap;
   const map = new Map<string, string[]>();
   for (const [playerId, player] of Object.entries(players)) {
     const positions = player.fantasy_positions?.length
@@ -90,6 +98,7 @@ export function buildPlayerPositionsMap(
         : [];
     map.set(playerId, positions);
   }
+  positionsMapCache.set(players, map);
   return map;
 }
 
@@ -119,7 +128,7 @@ export interface OptimalLineupResult {
  * implicit — it just never gets a bit set — which covers "not enough
  * eligible players for this slot" for free.
  */
-export function computeOptimalLineup(
+export function computeOptimalLineupMemo(
   players: string[],
   playersPoints: Record<string, number>,
   startingSlots: string[],
@@ -185,6 +194,92 @@ export function computeOptimalLineup(
   };
 }
 
+/** Above this many starting slots the dense table (players × 2^slots) gets too big. */
+const MAX_DENSE_SLOTS = 16;
+
+/**
+ * Same exact DP as computeOptimalLineupMemo (state = player index × bitmask
+ * of filled SLOTS), but filled bottom-up into one flat Float64Array instead
+ * of a string-keyed Map of objects with copied slot maps — the old version
+ * cost ~650ms for one season's 144 lineups, this one a few ms. The lineup is
+ * reconstructed afterwards by walking the table from (0, empty) and making
+ * the same choices in the same order (bench first, then open eligible slots
+ * lowest bit first, switching only on a strictly better total), so results —
+ * including which player fills which slot on ties — match the memo version.
+ */
+export function computeOptimalLineup(
+  players: string[],
+  playersPoints: Record<string, number>,
+  startingSlots: string[],
+  playerPositions: Map<string, string[]>
+): OptimalLineupResult {
+  const numSlots = startingSlots.length;
+  if (numSlots > MAX_DENSE_SLOTS) {
+    return computeOptimalLineupMemo(players, playersPoints, startingSlots, playerPositions);
+  }
+
+  const n = players.length;
+  const width = 1 << numSlots;
+  const points = players.map((playerId) => playersPoints[playerId] ?? 0);
+  const eligible = players.map((playerId) => {
+    const positions = getPlayerPositions(playerPositions, playerId);
+    let mask = 0;
+    for (let slot = 0; slot < numSlots; slot++) {
+      if (isEligible(startingSlots[slot], positions)) mask |= 1 << slot;
+    }
+    return mask;
+  });
+
+  // best[i * width + mask] = most points players i..n-1 can add when the
+  // slots in `mask` are already taken. Row n (no players left) stays 0.
+  const best = new Float64Array((n + 1) * width);
+  for (let i = n - 1; i >= 0; i--) {
+    const row = i * width;
+    const next = row + width;
+    for (let mask = 0; mask < width; mask++) {
+      let value = best[next + mask];
+      let open = eligible[i] & ~mask;
+      while (open !== 0) {
+        const bit = open & -open;
+        const candidate = points[i] + best[next + (mask | bit)];
+        if (candidate > value) value = candidate;
+        open &= open - 1;
+      }
+      best[row + mask] = value;
+    }
+  }
+
+  const slotToPlayer = new Map<number, number>();
+  let mask = 0;
+  for (let i = 0; i < n && mask !== width - 1; i++) {
+    const next = (i + 1) * width;
+    let value = best[next + mask];
+    let chosenBit = 0;
+    let open = eligible[i] & ~mask;
+    while (open !== 0) {
+      const bit = open & -open;
+      const candidate = points[i] + best[next + (mask | bit)];
+      if (candidate > value) {
+        value = candidate;
+        chosenBit = bit;
+      }
+      open &= open - 1;
+    }
+    if (chosenBit !== 0) {
+      slotToPlayer.set(31 - Math.clz32(chosenBit), i);
+      mask |= chosenBit;
+    }
+  }
+
+  const optimalLineup: SlotAssignment[] = startingSlots.map((slot, slotIndex) => {
+    const playerIndex = slotToPlayer.get(slotIndex);
+    const playerId = playerIndex !== undefined ? players[playerIndex] : null;
+    return { slot, playerId, points: playerIndex !== undefined ? points[playerIndex] : 0 };
+  });
+
+  return { optimalPoints: best[0], optimalLineup };
+}
+
 /**
  * The lineup actually started that week, for comparison against the optimal
  * one on the Team detail page (Step 6.6). Sleeper's `starters` array is
@@ -219,7 +314,43 @@ export interface WeeklyOptimalResult {
   optimalLineup: SlotAssignment[];
 }
 
+/**
+ * positions map -> matchup object -> "week|slots" -> result. Final weeks'
+ * matchup objects are kept stable by react-query (staleTime Infinity), so
+ * every re-render — and every one of the ~15 components that derive team
+ * data — reuses the same solved lineups instead of re-solving them.
+ */
+const weeklyResultCache = new WeakMap<
+  Map<string, string[]>,
+  WeakMap<object, Map<string, WeeklyOptimalResult>>
+>();
+
 export function computeWeeklyOptimalResult(
+  week: number,
+  matchup: Pick<SleeperMatchup, "players" | "players_points" | "points">,
+  startingSlots: string[],
+  playerPositions: Map<string, string[]>
+): WeeklyOptimalResult {
+  let byMatchup = weeklyResultCache.get(playerPositions);
+  if (!byMatchup) {
+    byMatchup = new WeakMap();
+    weeklyResultCache.set(playerPositions, byMatchup);
+  }
+  let byKey = byMatchup.get(matchup);
+  if (!byKey) {
+    byKey = new Map();
+    byMatchup.set(matchup, byKey);
+  }
+  const key = `${week}|${startingSlots.join(",")}`;
+  const cachedResult = byKey.get(key);
+  if (cachedResult) return cachedResult;
+
+  const result = solveWeeklyOptimalResult(week, matchup, startingSlots, playerPositions);
+  byKey.set(key, result);
+  return result;
+}
+
+function solveWeeklyOptimalResult(
   week: number,
   matchup: Pick<SleeperMatchup, "players" | "players_points" | "points">,
   startingSlots: string[],

@@ -12,7 +12,11 @@ import styles from "./Standings.module.css";
 
 export function Standings() {
   const { selectedSeason } = useSeasonContext();
-  const { data, isLoading, error } = useTeams(selectedSeason?.leagueId ?? "");
+  // Records render right away; the PP columns/chart fill in once the player
+  // list has loaded (data.potentialPointsReady).
+  const { data, isLoading, error } = useTeams(selectedSeason?.leagueId ?? "", {
+    requirePotentialPoints: false,
+  });
 
   if (error) {
     return <ErrorCard message="Couldn't load standings." />;
@@ -42,6 +46,7 @@ export function Standings() {
               <DivisionTable
                 title={`Division ${division}`}
                 standings={standings.filter((s) => s.division === division)}
+                potentialPointsReady={data.potentialPointsReady}
               />
             </Card>
           </RevealItem>
@@ -52,7 +57,11 @@ export function Standings() {
         <h2>Full League</h2>
         <Card className={styles.card}>
           <div className={styles.tableWrap}>
-            <FullStandingsTable teams={data.teams} h2hMap={data.h2hMap} />
+            <FullStandingsTable
+              teams={data.teams}
+              h2hMap={data.h2hMap}
+              potentialPointsReady={data.potentialPointsReady}
+            />
           </div>
         </Card>
       </div>
@@ -60,7 +69,11 @@ export function Standings() {
       <div className={styles.section}>
         <h2>Actual vs. Potential Points</h2>
         <Card className={styles.card}>
-          <PointsBarChart teams={data.teams} />
+          {data.potentialPointsReady ? (
+            <PointsBarChart teams={data.teams} />
+          ) : (
+            <Skeleton height={320} />
+          )}
         </Card>
       </div>
     </div>

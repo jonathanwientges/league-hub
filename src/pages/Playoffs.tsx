@@ -15,7 +15,7 @@ import styles from "./Playoffs.module.css";
 
 function CustomRulesPlayoffs({ leagueId }: { leagueId: string }) {
   const { bracket, isLoading, error } = usePlayoffBracket(leagueId);
-  const teamsResult = useTeams(leagueId);
+  const teamsResult = useTeams(leagueId, { requirePotentialPoints: false });
 
   if (error) {
     return <ErrorCard message="Couldn't load the playoff bracket." />;

@@ -5,7 +5,8 @@ import type { PlayoffBracket } from "../domain/playoffBracket";
 import type { SleeperMatchup } from "../api/types";
 
 export function usePlayoffBracket(leagueId: string) {
-  const teamsResult = useTeams(leagueId);
+  // Seeding only needs records/h2h, never Potential Points.
+  const teamsResult = useTeams(leagueId, { requirePotentialPoints: false });
   const currentWeek = teamsResult.data?.currentWeek;
 
   const playoffWeekStart = teamsResult.data?.playoffWeekStart;

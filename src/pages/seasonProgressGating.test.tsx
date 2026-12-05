@@ -146,6 +146,7 @@ describe("placeholder until Week 1 has real data", () => {
         h2hMap: {},
         playoffWeekStart: 15,
         currentWeek: 0, // season hasn't started
+        potentialPointsReady: true,
       },
       isLoading: false,
       error: null,
@@ -164,7 +165,7 @@ describe("placeholder until Week 1 has real data", () => {
 
   it("Playoffs shows the not-started notice before Week 1 instead of the bracket", async () => {
     useTeamsMock.mockReturnValue({
-      data: { teams: [team({ rosterId: 1 })], h2hMap: {}, playoffWeekStart: 15, currentWeek: 0 },
+      data: { teams: [team({ rosterId: 1 })], h2hMap: {}, playoffWeekStart: 15, currentWeek: 0, potentialPointsReady: true },
       isLoading: false,
       error: null,
     });
@@ -184,7 +185,7 @@ describe("placeholder until Week 1 has real data", () => {
 
   it("PickRace shows the not-started notice before Week 1 instead of Potential Points/brackets", async () => {
     useTeamsMock.mockReturnValue({
-      data: { teams: [team({ rosterId: 1 })], h2hMap: {}, playoffWeekStart: 15, currentWeek: 0 },
+      data: { teams: [team({ rosterId: 1 })], h2hMap: {}, playoffWeekStart: 15, currentWeek: 0, potentialPointsReady: true },
       isLoading: false,
       error: null,
     });

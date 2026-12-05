@@ -24,6 +24,22 @@ export interface TeamsData {
   h2hMap: H2hMap;
   playoffWeekStart: number;
   currentWeek: number;
+  /**
+   * False while the player list (needed for Potential Points) is still
+   * loading — teams then carry potentialPointsTotal 0. Only possible when
+   * the caller opted out with { requirePotentialPoints: false }.
+   */
+  potentialPointsReady: boolean;
+}
+
+export interface UseTeamsOptions {
+  /**
+   * Default true: data stays undefined until Potential Points can be
+   * computed. Pages that only need records/standings (Standings, Playoffs)
+   * pass false so they render as soon as the league data is in, without
+   * waiting for the player list; PP columns fill in once it arrives.
+   */
+  requirePotentialPoints?: boolean;
 }
 
 /**
@@ -31,7 +47,8 @@ export interface TeamsData {
  * map. This is the hook layer's job, not domain/'s — domain functions stay
  * pure, this is what feeds them real fetched data.
  */
-export function useTeams(leagueId: string) {
+export function useTeams(leagueId: string, options: UseTeamsOptions = {}) {
+  const requirePotentialPoints = options.requirePotentialPoints ?? true;
   const leagueQuery = useLeague(leagueId);
   const rostersQuery = useRosters(leagueId);
   const usersQuery = useUsers(leagueId);
@@ -53,7 +70,7 @@ export function useTeams(leagueId: string) {
     leagueQuery.isLoading ||
     rostersQuery.isLoading ||
     usersQuery.isLoading ||
-    playersQuery.isLoading ||
+    (requirePotentialPoints && playersQuery.isLoading) ||
     currentWeekLoading ||
     matchupQueries.some((q) => q.isLoading);
 
@@ -61,7 +78,7 @@ export function useTeams(leagueId: string) {
     leagueQuery.error ??
     rostersQuery.error ??
     usersQuery.error ??
-    playersQuery.error ??
+    (requirePotentialPoints ? playersQuery.error : null) ??
     currentWeekError ??
     matchupQueries.find((q) => q.error)?.error ??
     null;
@@ -71,7 +88,7 @@ export function useTeams(leagueId: string) {
     leagueQuery.data &&
     rostersQuery.data &&
     usersQuery.data &&
-    playersQuery.data &&
+    (playersQuery.data || !requirePotentialPoints) &&
     currentWeek !== undefined &&
     matchupQueries.every((q) => q.data)
   ) {
@@ -101,22 +118,23 @@ export function useTeams(leagueId: string) {
       weekResultsByRoster
     );
 
-    const startingSlots = getStartingSlots(leagueQuery.data.roster_positions);
-    const playerPositions = buildPlayerPositionsMap(playersQuery.data);
-    const potentialPointsByRoster = computeAllTeamsPotentialPoints(
-      rostersQuery.data.map((r) => r.roster_id),
-      matchupsByWeek,
-      startingSlots,
-      playerPositions,
-      playoffWeekStart,
-      currentWeek
-    );
-    const teams = mergeTeamsWithPotentialPoints(
-      baseTeams,
-      potentialPointsByRoster
-    );
+    let teams = baseTeams;
+    const potentialPointsReady = Boolean(playersQuery.data);
+    if (playersQuery.data) {
+      const startingSlots = getStartingSlots(leagueQuery.data.roster_positions);
+      const playerPositions = buildPlayerPositionsMap(playersQuery.data);
+      const potentialPointsByRoster = computeAllTeamsPotentialPoints(
+        rostersQuery.data.map((r) => r.roster_id),
+        matchupsByWeek,
+        startingSlots,
+        playerPositions,
+        playoffWeekStart,
+        currentWeek
+      );
+      teams = mergeTeamsWithPotentialPoints(baseTeams, potentialPointsByRoster);
+    }
 
-    data = { teams, h2hMap, playoffWeekStart, currentWeek };
+    data = { teams, h2hMap, playoffWeekStart, currentWeek, potentialPointsReady };
   }
 
   return {

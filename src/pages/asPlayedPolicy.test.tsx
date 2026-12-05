@@ -124,7 +124,7 @@ describe("as-played policy: custom-rules hooks are never invoked", () => {
 
   it("Home's summary cards render the as-played branch and never call usePickRace/usePlayoffBracket", async () => {
     useTeamsMock.mockReturnValue({
-      data: { teams: [], h2hMap: {}, playoffWeekStart: 15, currentWeek: 18 },
+      data: { teams: [], h2hMap: {}, playoffWeekStart: 15, currentWeek: 18, potentialPointsReady: true },
       isLoading: false,
       error: null,
     });
@@ -147,7 +147,7 @@ describe("as-played policy: custom-rules hooks are never invoked", () => {
       error: null,
     };
     useTeamsMock.mockReturnValue({
-      data: { teams: [], h2hMap: {}, playoffWeekStart: 15, currentWeek: 18 },
+      data: { teams: [], h2hMap: {}, playoffWeekStart: 15, currentWeek: 18, potentialPointsReady: true },
       isLoading: false,
       error: null,
     });

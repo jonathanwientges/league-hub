@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeOptimalLineup, resolveCurrentWeek } from "./potentialPoints";
+import { computeOptimalLineup, computeOptimalLineupMemo, resolveCurrentWeek } from "./potentialPoints";
 import type { SleeperLeague, NflState } from "../api/types";
 
 describe("computeOptimalLineup", () => {
@@ -154,5 +154,25 @@ describe("resolveCurrentWeek", () => {
       nflState({ week: 0, season: "2026" })
     );
     expect(week).toBe(Infinity);
+  });
+});
+
+describe("computeOptimalLineup (dense table) vs the memo reference", () => {
+  it("returns identical points and slot assignments on random rosters, ties included", () => {
+    const slots = ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "FLEX"];
+    const posPool = [["QB"], ["RB"], ["WR"], ["TE"], ["K"], ["RB", "WR"], []];
+    let seed = 42;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    for (let round = 0; round < 200; round++) {
+      const n = 10 + Math.floor(rand() * 22);
+      const players = Array.from({ length: n }, (_, i) => `p${i}`);
+      const positions = new Map(players.map((id) => [id, posPool[Math.floor(rand() * posPool.length)]]));
+      // Coarse points so ties are common.
+      const playersPoints = Object.fromEntries(players.map((id) => [id, Math.floor(rand() * 8) * 2.5]));
+      const fast = computeOptimalLineup(players, playersPoints, slots, positions);
+      const reference = computeOptimalLineupMemo(players, playersPoints, slots, positions);
+      expect(fast.optimalPoints).toBe(reference.optimalPoints);
+      expect(fast.optimalLineup).toEqual(reference.optimalLineup);
+    }
   });
 });

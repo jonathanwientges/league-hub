@@ -9,6 +9,8 @@ import styles from "./FullStandingsTable.module.css";
 interface FullStandingsTableProps {
   teams: Team[];
   h2hMap: H2hMap;
+  /** False while Potential Points are still loading: PP/Eff% show a dash. */
+  potentialPointsReady?: boolean;
 }
 
 type SortKey = "team" | "division" | "record" | "pointsFor" | "pointsAgainst" | "potentialPoints" | "efficiency";
@@ -43,7 +45,7 @@ function sortValue(team: Team, key: Exclude<SortKey, "record">): number | string
   }
 }
 
-export function FullStandingsTable({ teams, h2hMap }: FullStandingsTableProps) {
+export function FullStandingsTable({ teams, h2hMap, potentialPointsReady = true }: FullStandingsTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("record");
   const [descending, setDescending] = useState(true);
 
@@ -109,8 +111,10 @@ export function FullStandingsTable({ teams, h2hMap }: FullStandingsTableProps) {
               </td>
               <td className={`${styles.numeric} tabular-nums`}>{team.pointsFor.toFixed(1)}</td>
               <td className={`${styles.numeric} tabular-nums`}>{team.pointsAgainst.toFixed(1)}</td>
-              <td className={`${styles.numeric} tabular-nums`}>{team.potentialPointsTotal.toFixed(1)}</td>
-              <td className={`${styles.numeric} tabular-nums`}>{effPct}%</td>
+              <td className={`${styles.numeric} tabular-nums`}>
+                {potentialPointsReady ? team.potentialPointsTotal.toFixed(1) : "–"}
+              </td>
+              <td className={`${styles.numeric} tabular-nums`}>{potentialPointsReady ? `${effPct}%` : "–"}</td>
             </tr>
           );
         })}

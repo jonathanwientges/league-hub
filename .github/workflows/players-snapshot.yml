@@ -1,0 +1,27 @@
+# Writes public/data/players.json: Sleeper's full player map (~15 MB, 2.6 MB
+# gzipped) reduced to the few fields the app reads (~1.3 MB, ~0.2 MB gzipped).
+# usePlayers.ts loads this static file instead of Sleeper's /players/nfl, so
+# first visits and phones skip the big download — and the result is small
+# enough to keep in localStorage. Sleeper asks clients to fetch /players at
+# most once a day; this is that one fetch for the whole league.
+name: players-snapshot
+on:
+  schedule: [{ cron: '43 5 * * *' }]   # daily, 05:43 UTC — clear of the other snapshot jobs
+  workflow_dispatch: {}
+permissions: { contents: write }
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch + slim Sleeper players
+        run: |
+          curl -sf https://api.sleeper.app/v1/players/nfl | python3 scripts/slim-players.py public/data/players.json
+      - name: Commit
+        run: |
+          git config user.name  'status-bot'
+          git config user.email 'bot@users.noreply.github.com'
+          git add public/data/players.json
+          git commit -m 'players snapshot' || { echo 'no changes'; exit 0; }
+          git pull --rebase
+          git push
