@@ -20,6 +20,8 @@ import { MediaDayBanner } from "../components/home/MediaDayBanner";
 import { QuoteOfTheWeekCard } from "../components/home/QuoteOfTheWeekCard";
 import { RivalrySpotlight } from "../components/home/RivalrySpotlight";
 import { RivalPicker } from "../components/home/RivalPicker";
+import { FinaleBanner } from "../finale/FinaleBanner";
+import { isMediaSeasonOver } from "../media/schedule";
 import { MiniPlayoffBracket, MiniPickRaceBrackets } from "../components/home/MiniBracket";
 import styles from "./Home.module.css";
 
@@ -291,6 +293,7 @@ export function Home() {
 
   return (
     <div>
+      {isViewingLiveSeason && <FinaleBanner />}
       {isViewingLiveSeason && currentSeason && <MediaDayBanner />}
       {isViewingLiveSeason && currentSeason && <RivalrySpotlight leagueId={currentSeason.leagueId} />}
       {isExtendedHeroPhase(effectivePhase) && heroSeason ? (
@@ -317,7 +320,7 @@ export function Home() {
         </div>
       )}
 
-      {isViewingLiveSeason && currentSeason && isRivalPickerPhase(effectivePhase) && (
+      {isViewingLiveSeason && currentSeason && isRivalPickerPhase(effectivePhase) && !isMediaSeasonOver() && (
         <RivalPicker leagueId={currentSeason.leagueId} />
       )}
 

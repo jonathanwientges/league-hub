@@ -77,6 +77,35 @@ directly); `scripts/send-push.ts` is the actual sender, run on a schedule by
   `PUSH_FORCE=1 PUSH_EVENT=media_day_open PUSH_ROSTER=<your roster id> npm run push:send`
   (`PUSH_FORCE=1` skips the once-per-week dedupe log, so it's safe to repeat).
 
+## Season finale
+
+`src/finale/` is the full-screen, tap-through story that honours the season
+(records, Media Room winner, final, champion, hall of fame). Everything in it is
+computed from the live season; nothing is typed in by hand.
+
+- It unlocks at `FINALE.availableFrom` (`src/finale/config.ts`), but only once
+  every NFL game of the championship week is complete. It opens by itself once
+  per device; `/?finale=1` or the gold card on the home page replays it.
+- The `season_finale` push goes to every subscriber on release day only. The
+  cron line in `push-notifications.yml` carries that date, so move both together.
+- To repeat it next season, update every value in `FINALE` and the cron line.
+  Until then it disappears as soon as `MEDIA_CONFIG.season` is changed.
+
+## Starting a new media season
+
+The Media Room does not restart on its own. After `MEDIA_SEASON_END` in
+`src/media/config.ts` there are no media days, draft events, rival picks or
+pushes; the Pressespiegel and archive stay readable. To start a new season,
+edit that file in one commit:
+
+1. `MEDIA_CONFIG.season` → the new year. **Do this first**: statements are
+   stored per season + week, so reopening under the old year overwrites them.
+2. `specialEvents.seasonKickoff` → the new dates. Its opening moment is
+   `RELEASE_DATE_UTC` in `src/config/release.ts`, which also controls the
+   countdown gate.
+3. `MEDIA_SEASON_END` → midnight after the new season's last media day (or
+   `null` until that date is known).
+
 ## Manual QA checklist
 
 Run through this after any change that touches layout, data-fetching, or the season/rules branching — `npm run build` and `npm test` catch type errors and logic regressions, not layout breaks or a blank screen from a bad league ID:

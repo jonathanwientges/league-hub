@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 import { berlinNow } from "../src/media/berlinTime";
+import { NFL_SCHEDULE_URL, isFinalWeekPlayed, type NflGame } from "../src/finale/config";
 import { dueEvent, eventKey, buildPayload, PUSH_CONFIG, PUSH_EVENTS, type PushEventId } from "../src/push/events";
 
 function requireEnv(name: string): string {
@@ -52,6 +53,16 @@ async function main() {
     process.exit(0);
   }
 
+  // Before the dedupe insert, so a later run today still sends it once the game is over.
+  if (event === "season_finale" && !force) {
+    const res = await fetch(NFL_SCHEDULE_URL);
+    if (!res.ok) throw new Error(`Schedule request failed: ${res.status}`);
+    if (!isFinalWeekPlayed((await res.json()) as NflGame[])) {
+      console.log("Championship week not finished yet; skipping");
+      process.exit(0);
+    }
+  }
+
   const key = eventKey(season, week, event);
 
   if (!force) {
@@ -99,7 +110,7 @@ async function main() {
         webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           payload,
-          { TTL: 6 * 3600, urgency: "normal" }
+          { TTL: (event === "season_finale" ? 24 : 6) * 3600, urgency: "normal" }
         )
       )
     );

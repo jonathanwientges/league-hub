@@ -1,6 +1,7 @@
 import { berlinWallClockToUtc } from "./berlinTime";
 import { RELEASE_DATE_UTC } from "../config/release";
 import { MEDIA_CONFIG } from "./config";
+import { isMediaSeasonOver } from "./schedule";
 import { TEMPLATES, renderTemplate } from "./templates";
 import { hashSeed, mulberry32 } from "./engine/rng";
 import type { AssignedQuestion } from "./engine/assignQuestion";
@@ -109,8 +110,11 @@ export interface ActiveSpecialEvent {
   window: SpecialEventWindow;
 }
 
-/** Whichever special event's window contains `now`, if any. */
+/** Whichever special event's window contains `now`, if any. None once the media season is over. */
 export function getActiveSpecialEvent(now: Date, draftStartMs: number | null): ActiveSpecialEvent | null {
+  // Next year's draft would otherwise open pre-/post-draft events under this
+  // season's key and overwrite its statements.
+  if (isMediaSeasonOver(now)) return null;
   for (const id of PRIORITY) {
     const window = windowFor(id, draftStartMs);
     if (window && now >= window.openAt && now < window.votingCloseAt) {
@@ -131,6 +135,7 @@ export function specialEventPhase(now: Date, window: SpecialEventWindow): Specia
 
 /** Earliest not-yet-open special event's openAt, for a "next PK starts in…" countdown. */
 export function nextSpecialEventOpenAt(now: Date, draftStartMs: number | null): Date | null {
+  if (isMediaSeasonOver(now)) return null;
   const upcoming = PRIORITY.map((id) => windowFor(id, draftStartMs))
     .filter((w): w is SpecialEventWindow => w !== null && w.openAt > now)
     .map((w) => w.openAt)

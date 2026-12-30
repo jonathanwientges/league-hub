@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { berlinNow, berlinWallClockToUtc } from "./berlinTime";
 import {
   computeRevealAt,
+  finalRevealAt,
   isMediaDayOpen,
+  isMediaSeasonOver,
   isVotingOpen,
   nextMediaDayOpenUtc,
   phaseFor,
@@ -102,5 +104,32 @@ describe("DST transition week (2026-10-25 fall-back)", () => {
     const submittedAfter = berlinWallClockToUtc(2026, 10, 28, 12, 0);
     const revealAfter = computeRevealAt(submittedAfter);
     expect(berlinNow(revealAfter)).toMatchObject({ year: 2026, month: 10, day: 29, hour: 6, weekday: 4 });
+  });
+});
+
+describe("season end (last media day Wed 2026-12-30)", () => {
+  const at = (y: number, m: number, d: number, h: number, min = 0) => berlinWallClockToUtc(y, m, d, h, min);
+
+  it("keeps the last media day open until midnight", () => {
+    expect(isMediaDayOpen(at(2026, 12, 30, 23, 59))).toBe(true);
+    expect(isMediaSeasonOver(at(2026, 12, 30, 23, 59))).toBe(false);
+    expect(isMediaSeasonOver(at(2026, 12, 31, 0))).toBe(true);
+  });
+
+  it("still prints and reveals the last edition, with its full voting window", () => {
+    expect(finalRevealAt()?.getTime()).toBe(at(2026, 12, 31, 6).getTime());
+    expect(phaseFor(at(2026, 12, 31, 5, 59))).toBe("PRINTING");
+    expect(phaseFor(at(2026, 12, 31, 6))).toBe("REVEALED");
+    expect(isVotingOpen(at(2027, 1, 1, 5, 59), at(2026, 12, 31, 6))).toBe(true);
+  });
+
+  it("never opens or prints again on later Wednesdays and Thursdays", () => {
+    for (let week = 0; week < 40; week++) {
+      for (const [day, hour] of [[6, 3], [6, 6], [6, 18], [7, 3], [7, 6]]) {
+        const now = new Date(at(2027, 1, day, hour).getTime() + week * 7 * 86400000);
+        expect(isMediaDayOpen(now)).toBe(false);
+        expect(phaseFor(now)).toBe("REVEALED");
+      }
+    }
   });
 });

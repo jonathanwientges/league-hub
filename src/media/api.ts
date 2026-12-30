@@ -170,14 +170,40 @@ export interface LikeRow {
   voterRosterId: number;
 }
 
+const LIKES_PAGE_SIZE = 1000;
+const LIKES_ID_CHUNK = 100;
+
+/**
+ * Supabase caps one response at 1000 rows without saying so, and a full
+ * season of applause is more than that — read page by page, or totals (and
+ * with them the season's winner) come out wrong. Ids are chunked because
+ * they travel in the URL.
+ */
+async function fetchAllLikeRows(responseIds: string[]) {
+  const rows: { id: string; response_id: string; voter_roster_id: number }[] = [];
+  for (let i = 0; i < responseIds.length; i += LIKES_ID_CHUNK) {
+    const ids = responseIds.slice(i, i + LIKES_ID_CHUNK);
+    for (let from = 0; ; from += LIKES_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("likes")
+        .select("id, response_id, voter_roster_id")
+        .in("response_id", ids)
+        .order("id")
+        .range(from, from + LIKES_PAGE_SIZE - 1);
+      if (error) throw error;
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < LIKES_PAGE_SIZE) break;
+    }
+  }
+  return rows;
+}
+
 export async function getLikes(responseIds: string[]): Promise<LikeRow[]> {
-  if (responseIds.length === 0) return [];
-  const { data, error } = await supabase.from("likes").select("*").in("response_id", responseIds);
-  if (error) throw error;
-  return (data ?? []).map((row) => ({
-    id: row.id as string,
-    responseId: row.response_id as string,
-    voterRosterId: row.voter_roster_id as number,
+  const rows = await fetchAllLikeRows(responseIds);
+  return rows.map((row) => ({
+    id: row.id,
+    responseId: row.response_id,
+    voterRosterId: row.voter_roster_id,
   }));
 }
 
@@ -219,15 +245,11 @@ export async function getSeasonLikeTotals(season: string): Promise<SeasonLikeTot
   const responseIds = [...rosterByResponseId.keys()];
   if (responseIds.length === 0) return [];
 
-  const { data: likes, error: likesError } = await supabase
-    .from("likes")
-    .select("response_id")
-    .in("response_id", responseIds);
-  if (likesError) throw likesError;
+  const likes = await fetchAllLikeRows(responseIds);
 
   const totals = new Map<number, number>();
-  for (const like of likes ?? []) {
-    const rosterId = rosterByResponseId.get(like.response_id as string);
+  for (const like of likes) {
+    const rosterId = rosterByResponseId.get(like.response_id);
     if (rosterId === undefined) continue;
     totals.set(rosterId, (totals.get(rosterId) ?? 0) + 1);
   }

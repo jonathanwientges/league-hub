@@ -175,3 +175,12 @@ describe("assignSpecialEventQuestion", () => {
     }
   });
 });
+
+describe("after the media season ends", () => {
+  it("next year's draft opens nothing until a new season is started by hand", () => {
+    const draftStartMs = berlinWallClockToUtc(2027, 9, 3, 18, 0).getTime();
+    const inside = new Date(preDraftWindow(draftStartMs).openAt.getTime() + 1000);
+    expect(getActiveSpecialEvent(inside, draftStartMs)).toBeNull();
+    expect(nextSpecialEventOpenAt(new Date(inside.getTime() - 86400000), draftStartMs)).toBeNull();
+  });
+});

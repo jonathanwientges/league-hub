@@ -1,5 +1,7 @@
 import { berlinNow } from "../media/berlinTime";
+import { FINALE, FINALE_PUSH_KEY, FINALE_URL, isFinalePushDue } from "../finale/config";
 import { MEDIA_CONFIG } from "../media/config";
+import { finalRevealAt, isMediaSeasonOver, votingClosesAt } from "../media/schedule";
 
 export const PUSH_CONFIG = {
   lastCallHour: 18, // Wed 18:00 Berlin — nudge for managers who haven't submitted
@@ -8,7 +10,7 @@ export const PUSH_CONFIG = {
   activeSeasonTypes: ["regular", "post"],
 } as const;
 
-export type PushEventId = "media_day_open" | "media_day_last_call" | "reveal";
+export type PushEventId = "media_day_open" | "media_day_last_call" | "reveal" | "season_finale";
 
 export interface PushPayload {
   title: string;
@@ -33,6 +35,12 @@ export const PUSH_EVENTS: Record<PushEventId, Omit<PushPayload, "tag">> = {
     body: "Alle Statements der Woche sind online. Voting bis Freitag 06:00 Uhr.",
     url: "/media-room",
   },
+  // No spoilers: the notification must not say who won.
+  season_finale: {
+    title: `🏆 Das Saisonfinale ${FINALE.season} ist da`,
+    body: "Der Champion, das Goldene Mikrofon und die Rekorde der Saison. Jetzt ansehen!",
+    url: FINALE_URL,
+  },
 };
 
 /**
@@ -53,11 +61,23 @@ export const PUSH_EVENTS: Record<PushEventId, Omit<PushPayload, "tag">> = {
  *   reveal:               mediaDay.weekday + 1, revealHour onward, through
  *                          the rest of that day — generous on purpose so a
  *                          very late run still catches it.
+ *
+ *   season_finale:        release day (finale/config.ts), from the unlock hour
+ *                          through the end of that day.
+ *
+ * After the media season ends only the last edition's reveal is still due.
  */
 export function dueEvent(now: Date = new Date()): PushEventId | null {
   const b = berlinNow(now);
   const { weekday, openHour, closeHour } = MEDIA_CONFIG.mediaDay;
   const { lastCallHour } = PUSH_CONFIG;
+
+  if (isFinalePushDue(now)) return "season_finale";
+
+  if (isMediaSeasonOver(now)) {
+    const lastReveal = finalRevealAt();
+    if (!lastReveal || now >= votingClosesAt(lastReveal)) return null;
+  }
 
   if (b.weekday === weekday && b.hour >= openHour && b.hour < lastCallHour) {
     return "media_day_open";
@@ -72,6 +92,7 @@ export function dueEvent(now: Date = new Date()): PushEventId | null {
 }
 
 export function eventKey(season: string, week: number, event: PushEventId): string {
+  if (event === "season_finale") return FINALE_PUSH_KEY;
   return `${season}-w${String(week).padStart(2, "0")}-${event}`;
 }
 

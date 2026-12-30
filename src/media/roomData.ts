@@ -11,7 +11,7 @@ import { assignQuestion, assignRivalryQuestion, type AssignedQuestion } from "./
 import { useRivalryGames } from "./useRivalryGames";
 import { findRivalryGameFor } from "./rivals";
 import { MEDIA_CONFIG } from "./config";
-import { computeRevealAt, isVotingOpen, nextMediaDayOpenUtc, phaseFor, votingClosesAt } from "./schedule";
+import { computeRevealAt, isMediaSeasonOver, isVotingOpen, nextMediaDayOpenUtc, phaseFor, votingClosesAt } from "./schedule";
 import {
   assignSpecialEventQuestion,
   badgeLabelForWeek,
@@ -23,7 +23,7 @@ import {
 import * as api from "./api";
 import type { Edition, LikeRow, MediaResponse, ResponseKind, SeasonLikeTotal } from "./api";
 
-export type PressekonferenzPhase = "OPEN" | "PRINTING" | "CLOSED";
+export type PressekonferenzPhase = "OPEN" | "PRINTING" | "CLOSED" | "SEASON_OVER";
 
 export function useMediaRoomLeagueId(): string {
   const { currentSeason } = useSeasonContext();
@@ -173,7 +173,14 @@ export function usePressekonferenz(rosterId: number | null) {
     eyebrow = `MEDIA DAY · ${(displayLabelForWeek(specialEvent.week) ?? "").toUpperCase()}`;
   } else {
     const weeklyPhase = phaseFor(now);
-    phase = weeklyPhase === "MEDIA_DAY" ? "OPEN" : weeklyPhase === "PRINTING" ? "PRINTING" : "CLOSED";
+    phase =
+      weeklyPhase === "MEDIA_DAY"
+        ? "OPEN"
+        : weeklyPhase === "PRINTING"
+          ? "PRINTING"
+          : isMediaSeasonOver(now)
+            ? "SEASON_OVER"
+            : "CLOSED";
     countdownTarget =
       weeklyPhase === "PRINTING"
         ? computeRevealAt(now)

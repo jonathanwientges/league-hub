@@ -5,6 +5,7 @@ import { LEAGUE_CONFIG } from "../../config/league";
 import { NAV_ITEMS } from "./navItems";
 import { TopBar } from "./TopBar";
 import { BottomNav } from "./BottomNav";
+import { FinaleHost } from "../../finale/FinaleHost";
 import styles from "./Shell.module.css";
 
 const APP_NAME = LEAGUE_CONFIG.displayName ?? "League Hub";
@@ -58,6 +59,7 @@ export function Shell() {
         </motion.div>
       </main>
       <BottomNav />
+      <FinaleHost />
     </>
   );
 }

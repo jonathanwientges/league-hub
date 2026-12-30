@@ -1,10 +1,29 @@
 import { berlinNow, berlinWallClockToUtc, nextThursday6Utc } from "./berlinTime";
-import { MEDIA_CONFIG } from "./config";
+import { MEDIA_CONFIG, MEDIA_SEASON_END } from "./config";
 
 export type MediaPhase = "CLOSED" | "MEDIA_DAY" | "PRINTING" | "REVEALED";
 
-/** Wed 06:00–24:00 Berlin — the only window submissions/edits are accepted. */
+function mediaSeasonEndUtc(): Date | null {
+  if (!MEDIA_SEASON_END) return null;
+  const { year, month, day, hour } = MEDIA_SEASON_END;
+  return berlinWallClockToUtc(year, month, day, hour);
+}
+
+/** True from MEDIA_SEASON_END until someone manually starts a new season in config.ts. */
+export function isMediaSeasonOver(now: Date = new Date()): boolean {
+  const end = mediaSeasonEndUtc();
+  return end !== null && now >= end;
+}
+
+/** UTC instant the season's last edition is revealed; null while no end is set. */
+export function finalRevealAt(): Date | null {
+  const end = mediaSeasonEndUtc();
+  return end && nextThursday6Utc(new Date(end.getTime() - 1));
+}
+
+/** Wed 06:00–24:00 Berlin, until the season ends — the only window submissions/edits are accepted. */
 export function isMediaDayOpen(now: Date = new Date()): boolean {
+  if (isMediaSeasonOver(now)) return false;
   const { weekday, openHour, closeHour } = MEDIA_CONFIG.mediaDay;
   const b = berlinNow(now);
   return b.weekday === weekday && b.hour >= openHour && b.hour < closeHour;
@@ -14,9 +33,15 @@ export function isMediaDayOpen(now: Date = new Date()): boolean {
  * - Wed 06:00–23:59            → 'MEDIA_DAY'
  * - Wed 00:00–05:59 & Thu 00:00–05:59 → 'PRINTING' (locked, reveal pending)
  * - otherwise                  → 'REVEALED' (a Pressespiegel is on display)
+ * Once the season is over: 'PRINTING' until the last reveal, then 'REVEALED' for good.
  */
 export function phaseFor(now: Date = new Date()): MediaPhase {
   if (isMediaDayOpen(now)) return "MEDIA_DAY";
+
+  if (isMediaSeasonOver(now)) {
+    const lastReveal = finalRevealAt();
+    return lastReveal && now < lastReveal ? "PRINTING" : "REVEALED";
+  }
 
   const b = berlinNow(now);
   const { weekday, openHour } = MEDIA_CONFIG.mediaDay;

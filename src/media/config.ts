@@ -1,3 +1,16 @@
+/**
+ * Berlin wall-clock moment the media season ends. From here on nothing in the
+ * Media Room opens or notifies any more — no weekly media day, no draft
+ * events, no pushes — whatever Sleeper reports. The last edition's Thursday
+ * reveal and its voting window still run to their normal end.
+ *
+ * Deliberately manual: only editing this file starts a new season. See
+ * "Starting a new media season" in README.md. `null` = no end set.
+ */
+export const MEDIA_SEASON_END: { year: number; month: number; day: number; hour: number } | null = {
+  year: 2026, month: 12, day: 31, hour: 0, // last media day: Wed 30 Dec 2026 (championship week)
+};
+
 export const MEDIA_CONFIG = {
   season: '2026',
   timezone: 'Europe/Berlin',

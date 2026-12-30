@@ -55,6 +55,37 @@ describe("dueEvent", () => {
   });
 });
 
+describe("dueEvent at season end", () => {
+  it("still sends the last media day's pushes and its reveal", () => {
+    expect(dueEvent(new Date("2026-12-30T05:00:00Z"))).toBe("media_day_open");
+    expect(dueEvent(new Date("2026-12-30T17:00:00Z"))).toBe("media_day_last_call");
+    expect(dueEvent(new Date("2026-12-31T05:00:00Z"))).toBe("reveal");
+  });
+
+  it("sends nothing from the following week on", () => {
+    expect(dueEvent(new Date("2027-01-06T05:00:00Z"))).toBeNull();
+    expect(dueEvent(new Date("2027-01-06T17:00:00Z"))).toBeNull();
+    expect(dueEvent(new Date("2027-01-07T05:00:00Z"))).toBeNull();
+  });
+});
+
+describe("season finale push", () => {
+  const berlin = (day: number, utcHour: number, minute = 0) => new Date(Date.UTC(2027, 0, day, utcHour, minute));
+
+  it("is due on Tuesday 5 Jan 2027 from 08:00 Berlin until midnight, and never otherwise", () => {
+    expect(dueEvent(berlin(5, 6, 59))).toBeNull();
+    expect(dueEvent(berlin(5, 7, 0))).toBe("season_finale");
+    expect(dueEvent(berlin(5, 22, 59))).toBe("season_finale");
+    expect(dueEvent(berlin(5, 23, 0))).toBeNull();
+    expect(dueEvent(berlin(4, 12))).toBeNull();
+    expect(dueEvent(new Date(Date.UTC(2028, 0, 5, 9)))).toBeNull();
+  });
+
+  it("keeps one key even if Sleeper moves on to the next week during the day", () => {
+    expect(eventKey("2026", 17, "season_finale")).toBe(eventKey("2026", 18, "season_finale"));
+  });
+});
+
 describe("eventKey", () => {
   it("builds a padded, hyphenated key", () => {
     expect(eventKey("2026", 3, "reveal")).toBe("2026-w03-reveal");

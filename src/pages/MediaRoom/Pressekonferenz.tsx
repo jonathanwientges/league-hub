@@ -9,7 +9,7 @@ import { MediaRoomError, type MediaResponse, type ResponseKind } from "../../med
 import { usePressekonferenz } from "../../media/roomData";
 import type { AssignedQuestion } from "../../media/engine/assignQuestion";
 import { TeamPicker } from "./TeamPicker";
-import { WaitingCard } from "./WaitingCard";
+import { SeasonOverCard, WaitingCard } from "./WaitingCard";
 import { CheckIcon, PrinterIcon, NewspaperIcon } from "./icons";
 import styles from "./Pressekonferenz.module.css";
 
@@ -230,6 +230,14 @@ export function Pressekonferenz({ leagueId, rosterId, onPick }: { leagueId: stri
           windowMs={6 * 3600_000}
           rosterId={rosterId}
         />
+      </div>
+    );
+  }
+
+  if (phase === "SEASON_OVER") {
+    return (
+      <div className={styles.wrap}>
+        <SeasonOverCard icon={<NewspaperIcon size={26} />} />
       </div>
     );
   }

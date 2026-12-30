@@ -66,3 +66,16 @@ export function WaitingCard({ icon, headline, target, windowMs, rosterId, verb }
     </div>
   );
 }
+
+/** Shown after the season's last edition — no countdown, since the next season is started by hand. */
+export function SeasonOverCard({ icon }: { icon: ReactNode }) {
+  return (
+    <div className={styles.card}>
+      <span className={styles.icon}>{icon}</span>
+      <h2 className={styles.headline}>Die Saison ist vorbei</h2>
+      <p className={styles.sub}>
+        Die Redaktion ist in der Saisonpause. Alle Statements finden Sie weiterhin im Pressearchiv.
+      </p>
+    </div>
+  );
+}

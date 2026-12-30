@@ -8,10 +8,14 @@ on:
     - cron: '0 4,5 * * WED'    # media_day_open      — Wed 06:00 Berlin
     - cron: '0 16,17 * * WED'  # media_day_last_call — Wed 18:00 Berlin
     - cron: '0 4,5 * * THU'    # reveal              — Thu 06:00 Berlin
+    # season_finale — Tue 5 Jan 2027 from 08:00 Berlin (07:00 UTC). Scheduled
+    # runs often land hours late, so there is one every hour: early ones are
+    # no-ops, the first one after the unlock sends, dedupe stops the rest.
+    - cron: '17 0-14 5 1 *'
   workflow_dispatch:
     inputs:
       event:
-        description: 'Force an event: media_day_open | media_day_last_call | reveal'
+        description: 'Force an event: media_day_open | media_day_last_call | reveal | season_finale'
         required: false
       roster:
         description: 'Only send to this roster_id (testing)'

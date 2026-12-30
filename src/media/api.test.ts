@@ -23,7 +23,7 @@ import { isMediaDayOpen } from "./schedule";
 function fakeBuilder(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {};
   const chain = () => builder;
-  for (const method of ["select", "eq", "lte", "gte", "order", "in", "upsert", "insert", "delete"]) {
+  for (const method of ["select", "eq", "lte", "gte", "order", "in", "range", "upsert", "insert", "delete"]) {
     builder[method] = chain;
   }
   builder.maybeSingle = async () => result;
@@ -222,6 +222,17 @@ describe("getLikes", () => {
       fakeBuilder({ data: [{ id: "l1", response_id: "r1", voter_roster_id: 2 }], error: null })
     );
     expect(await api.getLikes(["r1"])).toEqual([{ id: "l1", responseId: "r1", voterRosterId: 2 }]);
+  });
+});
+
+describe("reading a full season of applause", () => {
+  it("keeps reading past Supabase's 1000-row cap", async () => {
+    const page = (n: number, offset: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `l${offset + i}`, response_id: "r1", voter_roster_id: 2 }));
+    mockFrom
+      .mockReturnValueOnce(fakeBuilder({ data: page(1000, 0), error: null }))
+      .mockReturnValueOnce(fakeBuilder({ data: page(40, 1000), error: null }));
+    expect(await api.getLikes(["r1"])).toHaveLength(1040);
   });
 });
 

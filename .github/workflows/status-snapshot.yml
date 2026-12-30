@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch + reduce Sleeper player statuses
         run: |
+          # Regular season only: Sleeper's week number is not season-long
+          # outside it, so a later run could overwrite an earlier week's file.
+          TYPE=$(curl -s https://api.sleeper.app/v1/state/nfl | python3 -c "import sys,json;print(json.load(sys.stdin)['season_type'])")
+          if [ "$TYPE" != "regular" ]; then echo "season_type $TYPE — skipping"; exit 0; fi
           WEEK=$(curl -s https://api.sleeper.app/v1/state/nfl | python3 -c "import sys,json;s=json.load(sys.stdin);print(max(1,s['week']-1))")
           SEASON=$(curl -s https://api.sleeper.app/v1/state/nfl | python3 -c "import sys,json;print(json.load(sys.stdin)['season'])")
           mkdir -p public/data/player-status
